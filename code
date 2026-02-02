@@ -1,0 +1,176 @@
+.model small
+.stack 100h
+
+.data
+filename db "DATA.TXT",0
+
+menuMsg db 13,10,"1.Sort Records"
+        db 13,10,"2.Show Totals"
+        db 13,10,"3.Exit"
+        db 13,10,"Choice: $"
+
+records db 800 dup(0)
+
+totalFam    dw 0
+totalWater  dw 0
+totalFloor  dw 0
+totalPulses dw 0
+
+newline db 13,10,"$"
+
+handle dw ?
+
+.code
+main:
+    mov ax, @data
+    mov ds, ax
+
+MENU:
+    lea dx, menuMsg
+    mov ah, 09h
+    int 21h
+
+    mov ah, 01h
+    int 21h
+    sub al, '0'
+
+    cmp al, 1
+    je SORT_REC
+    cmp al, 2
+    je TOTALS
+    cmp al, 3
+    je EXIT
+    jmp MENU
+
+SORT_REC:
+    call OPEN_FILE
+    call READ_FILE
+    call BUBBLE_SORT
+    call WRITE_FILE
+    jmp MENU
+
+TOTALS:
+    call OPEN_FILE
+    call READ_FILE
+    call CALC_TOTALS
+    jmp MENU
+
+OPEN_FILE proc
+    mov ah, 3Dh
+    mov al, 2
+    lea dx, filename
+    int 21h
+    jc CREATE_FILE
+    mov handle, ax
+    ret
+
+CREATE_FILE:
+    mov ah, 3Ch
+    mov cx, 0
+    lea dx, filename
+    int 21h
+    mov handle, ax
+    ret
+OPEN_FILE endp
+
+READ_FILE proc
+    mov bx, handle
+    mov ah, 3Fh
+    mov cx, 800
+    lea dx, records
+    int 21h
+    ret
+READ_FILE endp
+
+WRITE_FILE proc
+    mov bx, handle
+    mov ah, 42h
+    mov al, 0
+    xor cx, cx
+    xor dx, dx
+    int 21h
+
+    mov ah, 40h
+    mov cx, 800
+    lea dx, records
+    int 21h
+    ret
+WRITE_FILE endp
+
+BUBBLE_SORT proc
+    mov cx, 19
+OUTER:
+    mov si, 0
+    mov bx, cx
+INNER:
+    mov al, records[si+12]
+    mov dl, records[si+52]
+    cmp al, dl
+    jbe NOSWAP
+    call SWAP
+NOSWAP:
+    add si, 40
+    dec bx
+    jnz INNER
+    loop OUTER
+    ret
+BUBBLE_SORT endp
+
+SWAP proc
+    push si
+    push di
+    mov di, si
+    add di, 40
+    mov cx, 40
+S1:
+    mov al, records[si]
+    xchg al, records[di]
+    mov records[si], al
+    inc si
+    inc di
+    loop S1
+    pop di
+    pop si
+    ret
+SWAP endp
+
+CALC_TOTALS proc
+    mov totalFam, 0
+    mov totalWater, 0
+    mov totalFloor, 0
+    mov totalPulses, 0
+
+    mov cx, 20
+    mov si, 0
+
+L1:
+    mov al, records[si+12]
+    cbw
+    add totalFam, ax
+
+    mov al, records[si+15]
+    cbw
+    add totalWater, ax
+
+    mov al, records[si+20]
+    cbw
+    add totalFloor, ax
+
+    mov al, records[si+25]
+    cbw
+    add totalPulses, ax
+
+    add si, 40
+    loop L1
+
+    lea dx, newline
+    mov ah, 09h
+    int 21h
+    ret
+CALC_TOTALS endp
+
+EXIT:
+    mov ah, 4Ch
+    int 21h
+
+end main
